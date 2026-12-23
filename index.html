@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Койки хостела</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14204a;--free:#12814a;--busy:#cc2936}
+*{box-sizing:border-box}
+body{margin:0;padding:12px 8px 24px;background:linear-gradient(#14204a 190px,#e9edf5 190px);min-height:100vh;color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:520px;margin:auto}
+h1{margin:4px 6px;font-size:26px;color:#fff}
+#sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+#sum div{background:#fff;border-radius:12px;padding:8px;text-align:center;font-size:13px}
+#sum b{display:block;font-size:30px}
+#plan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px;background:#fff;padding:8px;border-radius:18px;box-shadow:0 8px 24px #14204a33}
+.zone{border:3px solid var(--ink);border-radius:14px;margin:-3px -2px;background:#f4f6fb}
+.name{align-self:end;justify-self:center;z-index:1;font-weight:800;font-size:17px;padding:6px 0}
+.bunk{z-index:1;display:flex;flex-direction:column;gap:3px;margin:4px 3px;padding:3px;border-radius:12px;background:#c9d0e3}
+.bunk.wide{flex-direction:row;align-self:start}
+button{font:inherit;cursor:pointer;border:1px solid var(--ink);border-radius:8px;padding:8px;background:#fff;color:var(--ink)}
+.bed{flex:1;min-width:0;min-height:78px;border:0;border-top:7px solid #ffffff99;padding:3px 1px;color:#fff;background:var(--free);font-size:13px;line-height:1.25}
+.bed b{display:block;font-size:26px}
+.bed.busy{background:var(--busy)}
+#list p{background:#fff;border-left:8px solid var(--busy);border-radius:8px;padding:10px;margin:8px 0}
+dialog{border:0;border-radius:16px;width:min(320px,92vw);color:var(--ink)}
+label{display:block;margin:10px 0}
+input{display:block;width:100%;font:inherit;padding:8px;margin-top:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+/* ночной дизайн */
+body{font-family:Nunito,system-ui,sans-serif;background:radial-gradient(circle at 85% 40px,#ffe9a8 0 20px,#ffe9a833 21px 34px,transparent 55px),radial-gradient(#ffffff77 1px,transparent 1.5px) 0 0/47px 53px,linear-gradient(160deg,#111036,#2b1d5c 55%,#4a2a6e) fixed}
+h1{font-size:28px;font-weight:900}
+#sum div{background:#ffffff17;border:1px solid #ffffff33;color:#fff;border-radius:18px}
+#sum div:nth-child(1) b{color:#5ff0a8!important}
+#sum div:nth-child(2) b{color:#ff7d8a!important}
+#sum b{color:#ffd978!important}
+#plan{background:#ffffff12;border:1px solid #ffffff30;border-radius:24px;box-shadow:0 16px 40px #0006}
+.zone{background:#fbf3e4;border-color:#ffd978}
+.name{color:#4a2a6e;font-weight:900}
+.bunk{background:linear-gradient(#b9804f,#8a5a36);box-shadow:0 5px 10px #0004;border-radius:14px;gap:4px;padding:4px}
+.bed{position:relative;border:0;border-radius:10px;padding:22px 1px 6px;min-height:92px;font-weight:700;background:linear-gradient(160deg,#27c97a,#0f7a47);box-shadow:inset 0 -4px #0002}
+.bed::before{content:"";position:absolute;top:4px;left:18%;right:18%;height:14px;border-radius:7px;background:#fff;box-shadow:0 3px #0002}
+.bed.busy{background:linear-gradient(160deg,#ff5d6c,#b51d3b)}
+.bed b{font-weight:900}
+.bed:active{transform:scale(.95)}
+button:focus-visible{outline:3px solid #ffd978}
+#list p{border-radius:14px;font-weight:700}
+dialog{border-radius:22px;background:#fbf3e4;box-shadow:0 20px 60px #0008}
+dialog::backdrop{background:#0b0a24bb}
+input{border:2px solid #cbb8e0;border-radius:10px}
+#ok{background:#4a2a6e;color:#fff}
+</style>
+</head>
+<body>
+<main>
+<h1>Койки хостела</h1>
+<div id="sum"></div>
+<div id="plan"></div>
+<div id="list"></div>
+</main>
+<dialog id="dlg">
+<form method="dialog">
+  <h2 id="title"></h2>
+  <label>Имя гостя<input id="name"></label>
+  <label>На сколько дней<input id="days" type="number" min="1"></label>
+  <label>Занято до (день выезда)<input id="until" type="date"></label>
+  <p id="err"></p>
+  <div class="row">
+    <button value="ok" id="ok">Занять</button>
+    <button value="free">Освободить</button>
+    <button value="">Закрыть</button>
+  </div>
+</form>
+</dialog>
+<script>
+const HOUR = 12; // час выезда: в это время койка освобождается
+const KEY = 'hostel-beds';
+// комната, название, койка, колонка, ряд, горизонтальная
+const beds = [
+  ['hall','Зал',0,'3','1'], ['hall','Зал',1,'4','1'], ['hall','Зал',2,'4','2'], ['hall','Зал',3,'4','3'],
+  ['toilet','Туалет',0,'1','1'], ['toilet','Туалет',1,'2','1'],
+  ['store','Склад',0,'2','3'], ['store','Склад',1,'1/3','4',true]
+];
+const $ = id => document.getElementById(id);
+let data = {}, cur;
+try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+
+const iso = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const busy = id => data[id] && new Date(data[id].until + 'T00:00').setHours(HOUR) > Date.now();
+const ru = s => s.split('-').reverse().slice(0, 2).join('.');
+
+function store() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch (e) { alert('Не удалось сохранить на этом устройстве'); }
+}
+
+function render() {
+  let num = 0, taken = 0;
+  const plan = $('plan');
+  plan.textContent = '';
+  $('list').textContent = '';
+  const add = (cls, col, row, text = '') => {
+    const el = document.createElement('div');
+    el.className = cls;
+    el.style.gridColumn = col;
+    el.style.gridRow = row;
+    el.textContent = text;
+    plan.append(el);
+    return el;
+  };
+  add('zone', '1/3', '1');
+  add('zone', '3/5', '1/5');
+  add('zone', '1/3', '3/5');
+  add('name', '1/3', '1', 'Туалет').style.alignSelf = 'start';
+  add('name', '3', '3', 'Зал').style.alignSelf = 'center';
+  add('name', '1/3', '4', 'Склад');
+  for (const [room, title, i, col, row, wide] of beds) {
+    const bunk = add('bunk' + (wide ? ' wide' : ''), col, row);
+    if (room !== 'hall' && row === '1') bunk.style.marginTop = '28px';
+    if (wide) bunk.style.marginBottom = '34px';
+    for (const level of ['верх', 'низ']) {
+      const id = `${room}-${i}-${level}`, n = ++num, b = document.createElement('button');
+      const on = busy(id), label = `${title}, койка №${n} (${level})`;
+      b.className = 'bed' + (on ? ' busy' : '');
+      b.innerHTML = `<b>${n}</b>${level}<br>`;
+      b.append(on ? 'до ' + ru(data[id].until) : 'своб.');
+      b.onclick = () => open(id, label);
+      bunk.append(b);
+      if (on) {
+        taken++;
+        const p = document.createElement('p');
+        p.textContent = `№${n}, ${title}, ${level}: ${data[id].name || 'без имени'}, до ${ru(data[id].until)}`;
+        $('list').append(p);
+      }
+    }
+  }
+  $('sum').innerHTML = [['Свободно', num - taken, 'var(--free)'], ['Занято', taken, 'var(--busy)'], ['Всего', num, 'var(--ink)']]
+    .map(([t, v, c]) => `<div><b style="color:${c}">${v}</b>${t}</div>`).join('');
+}
+
+function open(id, title) {
+  cur = id;
+  const g = busy(id) ? data[id] : null;
+  $('title').textContent = title;
+  $('name').value = g ? g.name : '';
+  $('until').value = g ? g.until : '';
+  $('days').value = '';
+  $('err').textContent = '';
+  $('ok').textContent = g ? 'Сохранить' : 'Занять';
+  $('dlg').returnValue = '';
+  $('dlg').showModal();
+}
+
+$('days').oninput = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + Number($('days').value));
+  $('until').value = $('days').value > 0 ? iso(d) : '';
+};
+$('until').oninput = () => $('days').value = '';
+$('ok').onclick = e => {
+  const v = $('until').value;
+  if (!v || new Date(v + 'T00:00').setHours(HOUR) <= Date.now()) {
+    e.preventDefault();
+    $('err').textContent = 'Укажите дни или будущую дату выезда';
+  }
+};
+$('dlg').onclose = () => {
+  const a = $('dlg').returnValue;
+  if (a === 'ok') data[cur] = { name: $('name').value.trim(), until: $('until').value };
+  if (a === 'free') delete data[cur];
+  if (a) { store(); render(); }
+};
+render();
+setInterval(render, 60000);
+document.addEventListener('visibilitychange', render);
+</script>
+</body>
+</html>
